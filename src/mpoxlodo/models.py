@@ -135,12 +135,22 @@ def load_backbone(key: str):
         vis = SigVis(full)
         vis.feat_dim = _probe_dim(vis, spec)
 
+        def _tensor(out):
+            # newer transformers return a model-output object instead of a tensor
+            if isinstance(out, torch.Tensor):
+                return out
+            for name in ("text_embeds", "image_embeds", "pooler_output"):
+                v = getattr(out, name, None)
+                if v is not None:
+                    return v
+            return out[0]
+
         def enc_text(texts, device):
             t = tok(texts, padding="max_length", return_tensors="pt").to(device)
-            return full.to(device).get_text_features(**t)
+            return _tensor(full.to(device).get_text_features(**t))
         extras["encode_text"] = enc_text
         extras["logit_scale"] = float(full.logit_scale.exp().item())
-        extras["image_head"] = lambda x, device: full.to(device).get_image_features(pixel_values=x)
+        extras["image_head"] = lambda x, device: _tensor(full.to(device).get_image_features(pixel_values=x))
         return vis, spec, extras
 
     if spec.kind == "panderm":
