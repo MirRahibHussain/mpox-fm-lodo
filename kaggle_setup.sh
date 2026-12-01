@@ -6,6 +6,9 @@ set -euo pipefail
 
 pip install -q open_clip_torch gdown 2>/dev/null || true
 
+# Session start time, used by 07_finetune.py to stay inside Kaggle's 12-hour limit
+[ -f /kaggle/working/.session_start ] || date +%s > /kaggle/working/.session_start 2>/dev/null || true
+
 # Resume: if a previous run's output (this notebook's output, or a dataset made from it) is
 # attached as an input, restore its mpox_out folder so finished stages are skipped.
 WORK="${MPOX_WORK_DIR:-/kaggle/working/mpox_out}"

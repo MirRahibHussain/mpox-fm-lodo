@@ -8,6 +8,7 @@ so the stage can be split across several Kaggle sessions.
 import argparse
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
@@ -61,6 +62,15 @@ if __name__ == "__main__":
         if not a.max_hours or cap < a.max_hours:
             print(f"time budget capped at {cap} h by run_budget_hours.txt")
             a.max_hours = cap
+    # Kaggle stops a session after 12 h; keep fine-tuning inside ~11 h of the session start
+    # and leave time for the evaluation stages that follow.
+    start_fn = "/kaggle/working/.session_start"
+    if os.path.exists(start_fn):
+        used = (time.time() - float(open(start_fn).read().split()[0])) / 3600
+        left = round(max(11.0 - used - 0.5, 0.0), 2)
+        if not a.max_hours or left < a.max_hours:
+            print(f"time budget capped at {left} h ({used:.1f} h of the 12 h session already used)")
+            a.max_hours = left if left > 0 else 1e-6
 
     index = io.load_index()
     cfg = TrainConfig(epochs=a.epochs, dermnet_cap=a.dermnet_cap)
