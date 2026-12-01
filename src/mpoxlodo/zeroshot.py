@@ -33,21 +33,50 @@ def class_text_embeddings(encode_text, classes: dict, device) -> "torch.Tensor":
     return torch.stack(rows)
 
 
+_LOADED: dict = {}
+feat_dir = None   # set by stage 6 to the features folder so SigLIP can reuse saved embeddings
+
+
+def _cached_image_embeddings(key, spec, ids):
+    import os
+    if spec.kind != "hf_siglip":
+        return None
+    fn = os.path.join(feat_dir, f"{key}.npz")
+    if not os.path.exists(fn):
+        return None
+    z = np.load(fn, allow_pickle=True)
+    pos = {i: n for n, i in enumerate(z["ids"])}
+    if any(i not in pos for i in ids):
+        return None
+    return z["emb"][[pos[i] for i in ids]]
+
+
 def run_split(split: dict, index: pd.DataFrame, key: str, label_col: str, task: str,
               device: str = "cuda", batch_size: int = 64) -> pd.DataFrame:
     import torch
     from torch.utils.data import DataLoader
 
-    model, spec, extras = load_backbone(key)
+    # load each model once per process and reuse it for every split
+    if key not in _LOADED:
+        _LOADED.clear()
+        _LOADED[key] = load_backbone(key)
+    model, spec, extras = _LOADED[key]
     if "encode_text" not in extras:
         raise ValueError(f"{key} has no text encoder")
     model = model.to(device).eval()
     classes = BINARY_CLASSES if task == "binary" else FOUR_CLASSES
     T = class_text_embeddings(extras["encode_text"], classes, device)
     paths, ys = subset(index, split["test"], label_col)
-    dl = DataLoader(ImageTable(paths, ys, build_transforms(spec.img_size, spec.mean, spec.std, False)),
-                    batch_size=batch_size, shuffle=False, num_workers=2)
     probs = []
+    cached = _cached_image_embeddings(key, spec, split["test"]) if feat_dir else None
+    if cached is not None:
+        # SigLIP image embeddings are the vision tower's pooled output, which stage 4 already saved
+        f = torch.from_numpy(cached).float().to(device)
+        f = f / f.norm(dim=-1, keepdim=True)
+        logits = extras.get("logit_scale", 100.0) * f @ T.T
+        probs.append(torch.softmax(logits, 1).cpu().numpy())
+    dl = DataLoader(ImageTable(paths, ys, build_transforms(spec.img_size, spec.mean, spec.std, False)),
+                    batch_size=batch_size, shuffle=False, num_workers=2) if cached is None else []
     with torch.no_grad():
         for x, _ in dl:
             x = x.to(device)

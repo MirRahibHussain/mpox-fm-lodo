@@ -10,6 +10,7 @@ from mpoxlodo.models import REGISTRY
 
 if __name__ == "__main__":
     index = io.load_index()
+    zeroshot.feat_dir = io.p("features")
     index["y4"] = index["label"].map({c: i for i, c in enumerate(FOUR_CLASS)}).fillna(-1).astype(int)
     keep = [s for s in splits.load_splits(io.p("splits"))
             if s["protocol"] in ("lodo", "lodo_specificity", "external", "pooled") and s["test"]]
