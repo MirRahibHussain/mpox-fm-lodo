@@ -8,7 +8,7 @@
 #   bash run_all.sh probe       # stages 5-6 (linear probe on CPU, zero-shot on GPU)
 #   -> commit PREREGISTRATION_EXTERNAL.md to GitHub BEFORE the next step
 #   bash run_all.sh finetune    # stage 7 (GPU, many sessions; re-run until done)
-#   bash run_all.sh report      # stages 8-11 (efficiency, tables/figures, sensitivity, skin-tone check)
+#   bash run_all.sh report      # stages 8-9 (efficiency + all tables/figures)
 #   bash run_all.sh smoke       # quick end-to-end test on a few images
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,8 +22,7 @@ case "${1:-}" in
   features) $PY "$HERE/scripts/04_features.py" ;;
   probe)    $PY "$HERE/scripts/05_linear_probe.py" && $PY "$HERE/scripts/06_zeroshot.py" ;;
   finetune) $PY "$HERE/scripts/07_finetune.py" --max-runs "${MAX_RUNS:-12}" ;;
-  report)   $PY "$HERE/scripts/08_efficiency.py" && $PY "$HERE/scripts/09_evaluate.py" && $PY "$HERE/scripts/10_sensitivity.py" \
-            && $PY "$HERE/scripts/11_skin_tone_review.py" make && $PY "$HERE/scripts/11_skin_tone_review.py" score ;;
+  report)   $PY "$HERE/scripts/08_efficiency.py" && $PY "$HERE/scripts/09_evaluate.py" && $PY "$HERE/scripts/10_sensitivity.py" ;;
   smoke)
     $PY "$HERE/scripts/01_build_index.py"
     $PY "$HERE/scripts/02_audit.py" --no-sheets
